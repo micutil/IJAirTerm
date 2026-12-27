@@ -27,11 +27,9 @@ FlashAir 内蔵の `fa.serial`（UART）・`fa.sharedmemory`・Lua HTTP CGI を�
 
 ## 🎬 動作デモ動画（60秒）
 
-<p align="center">
-  <video src="images/ijairterm-demo-60s.mp4" controls width="640"></video>
-</p>
+https://github.com/user-attachments/assets/e98cfbbb-1073-4403-86e7-3cd4262f94cc
 
-- ▶ **動画ファイル**: [ijairterm-demo-60s.mp4](images/ijairterm-demo-60s.mp4)（※GitHub のブラウザ表示で動画プレイヤーが出ない場合はリンクをクリックしてご覧ください）
+- ▶ ローカル/ダウンロード用: [ijairterm-demo-60s.mp4](images/ijairterm-demo-60s.mp4)
 
 ---
 
