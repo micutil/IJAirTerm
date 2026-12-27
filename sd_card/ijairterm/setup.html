@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IJAirTerm — FlashAir 設定 &amp; SD管理</title>
+<style>
+*{box-sizing:border-box;}
+body{margin:0;padding:16px 12px 48px;background:#0f172a;color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;line-height:1.5;}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px;}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+h1{margin:0;font-size:18px;color:#38bdf8;}
+.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;}
+.card h2{margin:0 0 10px;font-size:15px;color:#e2e8f0;}
+.grid{display:grid;grid-template-columns:140px 1fr;gap:8px 10px;align-items:center;}
+@media(max-width:520px){.grid{grid-template-columns:1fr;}}
+label{font-size:13px;color:#94a3b8;}
+input,select,textarea{width:100%;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:7px;padding:8px 10px;font-size:14px;font-family:ui-monospace,Menlo,monospace;}
+textarea{min-height:130px;resize:vertical;}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+button,a.btn{background:#334155;color:#fff;border:none;border-radius:7px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}
+button.pri{background:#2563eb;}
+button.ok{background:#059669;}
+button.del{background:#dc2626;}
+.msg{margin-top:8px;font-size:13px;color:#fde047;min-height:18px;}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-family:ui-monospace,Menlo,monospace;font-size:13px;}
+.note{font-size:12px;color:#94a3b8;margin-top:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⚙ FlashAir 設定 &amp; SD管理</h1>
+    <a class="btn" href="/index.html">← IJAirTerm 画面へ戻る</a>
+  </header>
+
+  <div class="card">
+    <h2>1. BASIC プログラム管理（/bas）</h2>
+    <div class="row">
+      <input id="fileUp" type="file" accept=".bas,.txt" style="flex:1;min-width:180px;">
+      <button class="pri" onclick="uploadBasFile()">PCからアップロード</button>
+    </div>
+    <div style="margin-top:12px;">
+      <label>ブラウザ上で新規作成 / 編集して保存:</label>
+      <div class="row" style="margin-top:4px;">
+        <input id="basName" type="text" placeholder="例: game.bas" style="max-width:220px;">
+        <button class="ok" onclick="saveBasText()">/bas に保存</button>
+      </div>
+      <textarea id="basBody" placeholder="10 CLS:?&quot;HELLO&quot;" style="margin-top:8px;"></textarea>
+    </div>
+    <div id="basMsg" class="msg"></div>
+    <div id="basList" class="list"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. ボーレート設定（/ijairterm/baud.txt）</h2>
+    <div class="row">
+      <select id="baudSel" style="max-width:220px;">
+        <option value="9600">9600 bps（推奨・安定）</option>
+        <option value="38400">38400 bps</option>
+        <option value="115200">115200 bps（高速）</option>
+      </select>
+      <button class="pri" onclick="saveBaud()">保存</button>
+    </div>
+    <div id="baudMsg" class="msg"></div>
+    <div class="note">※変更後は FlashAir（SD側）の電源を入れ直す（または Airio RP 等のリセット）と新しい速度で再起動します。</div>
+  </div>
+
+  <div class="card">
+    <h2>3. Wi-Fi 設定（/SD_WLAN/CONFIG）</h2>
+    <div class="grid">
+      <label>APPMODE</label>
+      <select id="cMode">
+        <option value="4">4: APモード（単体で IJAirTerm 親機）</option>
+        <option value="5">5: ステーションモード（自宅Wi-Fiに接続）</option>
+        <option value="6">6: 同時接続モード（AP + ブリッジ）</option>
+      </select>
+      <label>APPNAME (mDNS名)</label><input id="cName" type="text">
+      <label>APPSSID</label><input id="cSsid" type="text">
+      <label>APPNETWORKKEY (パス)</label><input id="cKey" type="text" placeholder="変更する場合のみ入力（空欄なら現在のまま）">
+      <label>BRGSSID (Mode 6用)</label><input id="cBrgSsid" type="text">
+      <label>BRGNETWORKKEY</label><input id="cBrgKey" type="text" placeholder="変更する場合のみ入力">
+      <label>APPAUTOTIME (ms)</label><input id="cAuto" type="text" placeholder="0 = 自動切断なし">
+    </div>
+    <div class="row">
+      <button class="pri" onclick="saveConfig()">CONFIG を保存</button>
+    </div>
+    <div id="cfgMsg" class="msg"></div>
+    <div class="note">※元の VERSION / CID は自動で保持されます。変更後は FlashAir（SD側）の電源を入れ直す（またはリセット）してください。</div>
+  </div>
+
+  <div class="card">
+    <h2>4. IJAirTerm システム更新</h2>
+    <div class="row">
+      <select id="sysDir" style="max-width:180px;">
+        <option value="/">/ (index.html)</option>
+        <option value="/ijairterm">/ijairterm (*.lua, *.html, font.bin)</option>
+        <option value="/SD_WLAN">/SD_WLAN (List.htm)</option>
+      </select>
+      <input id="sysUp" type="file" style="flex:1;min-width:180px;">
+      <button class="pri" onclick="uploadSysFile()">アップロード</button>
+    </div>
+    <div id="sysMsg" class="msg"></div>
+  </div>
+</div>
+
+<script>
+let cfg = {};
+let BAS_FILES = [];
+
+function parseCfg(raw) {
+  const map = {};
+  for (const line of raw.split(/\r?\n/)) {
+    const m = line.match(/^([A-Za-z0-9_]+)=(.*)$/);
+    if (m) map[m[1]] = m[2];
+  }
+  return map;
+}
+
+async function uploadTo(dir, filename, contentOrBlob) {
+  const r1 = await fetch('/upload.cgi?UPDIR=' + encodeURIComponent(dir), { cache: 'no-store' });
+  if (!r1.ok) throw new Error('UPDIR failed');
+  const fd = new FormData();
+  const blob = (contentOrBlob instanceof Blob) ? contentOrBlob : new Blob([contentOrBlob], { type: 'application/octet-stream' });
+  fd.append('file', blob, filename);
+  const r2 = await fetch('/upload.cgi', { method: 'POST', body: fd });
+  if (!r2.ok) throw new Error('Upload failed');
+}
+
+function renderBas() {
+  const el = document.getElementById('basList');
+  el.innerHTML = '';
+  for (const name of BAS_FILES) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const sp = document.createElement('span');
+    sp.textContent = name;
+    const btns = document.createElement('div');
+    btns.style.display = 'flex'; btns.style.gap = '6px';
+    const bEdit = document.createElement('button');
+    bEdit.textContent = '読込';
+    bEdit.onclick = async () => {
+      const r = await fetch('/ijairterm/files.lua?get=' + encodeURIComponent(name), { cache: 'no-store' });
+      if (r.ok) {
+        document.getElementById('basName').value = name;
+        document.getElementById('basBody').value = await r.text();
+        document.getElementById('basMsg').textContent = name + ' を読み込みました';
+      }
+    };
+    const bDel = document.createElement('button');
+    bDel.className = 'del';
+    bDel.textContent = '削除';
+    bDel.onclick = async () => {
+      if (!confirm(name + ' を削除しますか？')) return;
+      const r = await fetch('/upload.cgi?DEL=' + encodeURIComponent('/bas/' + name), { cache: 'no-store' });
+      if (r.ok) {
+        BAS_FILES = BAS_FILES.filter(x => x !== name);
+        renderBas();
+        document.getElementById('basMsg').textContent = name + ' を削除しました';
+      }
+    };
+    btns.appendChild(bEdit); btns.appendChild(bDel);
+    row.appendChild(sp); row.appendChild(btns);
+    el.appendChild(row);
+  }
+}
+
+async function uploadBasFile() {
+  const inp = document.getElementById('fileUp');
+  const msg = document.getElementById('basMsg');
+  if (!inp.files.length) { msg.textContent = 'ファイルを選択してください'; return; }
+  const f = inp.files[0];
+  msg.textContent = 'アップロード中...';
+  try {
+    await uploadTo('/bas', f.name, f);
+    if (!BAS_FILES.includes(f.name)) BAS_FILES.push(f.name);
+    BAS_FILES.sort();
+    renderBas();
+    msg.textContent = f.name + ' を /bas に保存しました';
+  } catch (e) { msg.textContent = 'エラー: ' + e.message; }
+}
+
+async function saveBasText() {
+  const name = document.getElementById('basName').value.trim();
+  const body = document.getElementById('basBody').value;
+  const msg = document.getElementById('basMsg');
+  if (!name) { msg.textContent = 'ファイル名を入力してください'; return; }
+  msg.textContent = '保存中...';
+  try {
+    await uploadTo('/bas', name, body.replace(/\r?\n/g, '\n'));
+    if (!BAS_FILES.includes(name)) BAS_FILES.push(name);
+    BAS_FILES.sort();
+    renderBas();
+    msg.textContent = name + ' を保存しました';
+  } catch (e) { msg.textContent = 'エラー: ' + e.message; }
+}
+
+async function saveBaud() {
+  const b = document.getElementById('baudSel').value;
+  const msg = document.getElementById('baudMsg');
+  msg.textContent = '保存中...';
+  try {
+    await uploadTo('/ijairterm', 'baud.txt', b + '\n');
+    msg.textContent = b + ' bps で保存しました（FlashAir/SD側の再起動で反映）';
+  } catch (e) { msg.textContent = 'エラー: ' + e.message; }
+}
+
+async function saveConfig() {
+  const msg = document.getElementById('cfgMsg');
+  const out = ['[Vendor]', ''];
+  const next = Object.assign({}, cfg);
+  next.CIPATH = cfg.CIPATH || '/DCIM/100__TSB/FA000001.JPG';
+  next.APPMODE = document.getElementById('cMode').value;
+  next.APPNAME = document.getElementById('cName').value.trim() || 'ijairterm';
+  next.APPSSID = document.getElementById('cSsid').value.trim();
+  const k = document.getElementById('cKey').value;
+  if (k) {
+    next.APPNETWORKKEY = k;
+  } else if (/^\*+$/.test(next.APPNETWORKKEY || '')) {
+    msg.textContent = 'セキュリティ上、APPNETWORKKEY（Wi-Fiパスワード）を入力してください';
+    return;
+  }
+  const bs = document.getElementById('cBrgSsid').value.trim();
+  if (bs) {
+    next.BRGSSID = bs;
+    const bk = document.getElementById('cBrgKey').value;
+    if (bk) {
+      next.BRGNETWORKKEY = bk;
+    } else if (/^\*+$/.test(next.BRGNETWORKKEY || '')) {
+      msg.textContent = 'BRGNETWORKKEY（ブリッジ側パスワード）を入力してください';
+      return;
+    }
+  }
+  next.APPAUTOTIME = document.getElementById('cAuto').value.trim() || '0';
+  next.IFMODE = '1';
+  next.LUA_RUN_SCRIPT = '/ijairterm/bridge.lua';
+  next.UPLOAD = '1';
+  next.UPDIR = '/bas';
+  next.LOCK = '1';
+  for (const [key, val] of Object.entries(next)) {
+    if (val !== undefined && val !== '') out.push(key + '=' + val);
+  }
+  msg.textContent = 'CONFIG 保存中...';
+  try {
+    await uploadTo('/SD_WLAN', 'CONFIG', out.join('\r\n') + '\r\n');
+    msg.textContent = 'CONFIG を保存しました（FlashAir/SD側の再起動で反映）';
+  } catch (e) { msg.textContent = 'エラー: ' + e.message; }
+}
+
+async function uploadSysFile() {
+  const dir = document.getElementById('sysDir').value;
+  const inp = document.getElementById('sysUp');
+  const msg = document.getElementById('sysMsg');
+  if (!inp.files.length) { msg.textContent = 'ファイルを選択してください'; return; }
+  const f = inp.files[0];
+  msg.textContent = 'アップロード中...';
+  try {
+    await uploadTo(dir, f.name, f);
+    msg.textContent = dir + '/' + f.name + ' を更新しました';
+  } catch (e) { msg.textContent = 'エラー: ' + e.message; }
+}
+
+(async function init() {
+  try {
+    const r = await fetch('/ijairterm/setup.lua?api=1', { cache: 'no-store' });
+    if (r.ok) {
+      const j = await r.json();
+      if (j.ok) {
+        cfg = parseCfg(j.cfg || '');
+        document.getElementById('baudSel').value = j.baud || '9600';
+        document.getElementById('cMode').value = cfg.APPMODE || '5';
+        document.getElementById('cName').value = cfg.APPNAME || 'ijairterm';
+        document.getElementById('cSsid').value = cfg.APPSSID || '';
+        document.getElementById('cBrgSsid').value = cfg.BRGSSID || '';
+        document.getElementById('cAuto').value = cfg.APPAUTOTIME !== undefined ? cfg.APPAUTOTIME : '0';
+      }
+    }
+  } catch (e) {}
+  try {
+    const r2 = await fetch('/ijairterm/files.lua', { cache: 'no-store' });
+    if (r2.ok) {
+      const j2 = await r2.json();
+      if (j2.ok && j2.files) {
+        BAS_FILES = j2.files.filter(n => !n.startsWith('._')).sort();
+        renderBas();
+      }
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
