@@ -57,7 +57,9 @@ if baud ~= 115200 then
   -- IchigoJam boots at 115200bps by default; switch it to target baud automatically
   fa.serial("init", 115200)
   sleep(500)
-  local cmd = "\nBPS " .. tostring(baud) .. "\n"
+  fa.serial("write", 10)
+  sleep(30)
+  local cmd = "BPS " .. tostring(baud) .. "\n"
   for i = 1, #cmd do
     fa.serial("write", string.byte(cmd, i))
     sleep(10)
@@ -65,6 +67,15 @@ if baud ~= 115200 then
   sleep(50)
 end
 fa.serial("init", baud)
+sleep(100)
+for i = 1, 16 do
+  fa.serial("write", 8)
+  sleep(3)
+end
+sleep(30)
+for i = 1, 256 do
+  if fa.serial("read") == nil then break end
+end
 
 local rx_w = 0
 local tx_r = 0
@@ -76,7 +87,7 @@ while true do
 
   -- 1. Drain UART RX -> RX ring buffer
   local rx_chunks = {}
-  for i = 1, 64 do
+  for i = 1, 256 do
     local b = fa.serial("read")
     if b == nil then
       break
