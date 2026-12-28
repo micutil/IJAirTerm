@@ -2,7 +2,7 @@
   <img src="images/ijairterm-logo-v6/lockup/ijairterm-lockup-1024.png" alt="IJAirTerm — FlashAir Web Terminal" width="520" />
 </p>
 
-# IJAirTerm — FlashAir Web Terminal for IchigoJam
+# IJAirTerm v1.0.1 — FlashAir Web Terminal for IchigoJam
 
 📖 **ドキュメント**: **README** | [ブラウザ画面・ボタン・設定ガイド (GUIDE.md)](GUIDE.md)
 
@@ -164,6 +164,16 @@ IFMODE=1
 LUA_RUN_SCRIPT=/ijairterm/bridge.lua
 ```
 - 接続先：Wi-Fi `IJAirTerm`（パス `12345678`）に繋ぎつつインターネット側とも通信可能 → `http://ijairterm/` または `http://192.168.0.1/`
+
+---
+
+## 更新履歴
+- **v1.0.1**:
+  - 矢印キー（`←` / `→` / `↑` / `↓`）でのカーソル移動が文字のない空白領域へ進まないよう、各行の文字末尾の次までに制限
+  - 起動時の `115200bps` → `BPS 9600` 切り替え時の入力バッファゴミ文字クリア処理を追加（初回 `CLS` の `Syntax error` 解消）
+  - `bridge.lua` の UART RX 1ループあたりの読み取り上限を 64 → 256 バイトへ拡大
+- **v1.0.0**:
+  - 初回リリース
 
 ---
 
