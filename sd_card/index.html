@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>IJAirTerm v1.0.1 — FlashAir IchigoJam Terminal</title>
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}
 html,body{margin:0;padding:0;background:#12151a;color:#e6edf3;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;height:100%}
 .wrap{max-width:720px;margin:0 auto;padding:8px;display:flex;flex-direction:column;gap:8px}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -14,7 +14,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;fle
 .badge.ok{background:#154b2e;color:#6ee7a8}
 .badge.err{background:#5a1d1d;color:#fca5a5}
 .toolbar{display:flex;gap:6px;flex-wrap:wrap}
-button,select{background:#242a35;color:#e6edf3;border:1px solid #394252;border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer}
+button,select{background:#242a35;color:#e6edf3;border:1px solid #394252;border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer;-webkit-user-select:none;user-select:none}
 button:active{transform:translateY(1px)}
 button.primary{background:#2563eb;border-color:#3b82f6;color:#fff}
 button.run{background:#15803d;border-color:#22c55e;color:#fff}
@@ -33,6 +33,13 @@ canvas{width:100%;max-width:512px;height:auto;image-rendering:pixelated;display:
 .kpad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:3px;background:#11161f;border:1px solid #30363d;border-radius:8px;padding:6px}
 .kpad-grid button{padding:4px 0;display:flex;align-items:center;justify-content:center;min-height:28px;background:#1f2633}
 .kpad-grid canvas{width:16px;height:16px;image-rendering:pixelated;display:block}
+.alpha-pad{display:flex;flex-direction:column;gap:4px;background:#11161f;border:1px solid #30363d;border-radius:8px;padding:6px}
+.alpha-row{display:flex;gap:3px}
+.alpha-row button{flex:1;min-width:0;padding:8px 2px;font-family:monospace;font-size:14px;font-weight:600;background:#1f2633}
+.alpha-row button.w15{flex:1.5}
+.alpha-row button.w2{flex:2}
+.alpha-row button.space{flex:4}
+.alpha-row button.active{background:#2563eb;border-color:#3b82f6;color:#fff}
 textarea{width:100%;height:110px;background:#0d1117;color:#e6edf3;border:1px solid #394252;border-radius:6px;padding:8px;font-family:monospace;font-size:13px;resize:vertical}
 .hint{font-size:11px;color:#8b949e}
 </style>
@@ -91,11 +98,13 @@ textarea{width:100%;height:110px;background:#0d1117;color:#e6edf3;border:1px sol
   </div>
 
   <div class="kpad-tabs">
-    <span class="hint">特殊キーパッド:</span>
+    <span class="hint">キーパッド:</span>
     <button id="tabNone" class="active" onclick="setPadTab('none')">閉じる</button>
+    <button id="tabAlpha" onclick="setPadTab('alpha')">英数</button>
     <button id="tabKana" onclick="setPadTab('kana')">ｶﾀｶﾅ</button>
     <button id="tabChar" onclick="setPadTab('char')">ｷｬﾗ/絵文字</button>
   </div>
+  <div id="alphaPad" class="alpha-pad" style="display:none;"></div>
   <div id="charPad" class="kpad-grid" style="display:none;"></div>
 
   <div class="panel">
@@ -651,9 +660,84 @@ async function pollLoop() {
   }
 }
 
+let alphaShift = false;
+const ALPHA_ROWS_N = [
+  ['1','2','3','4','5','6','7','8','9','0','-','^','\\'],
+  ['Q','W','E','R','T','Y','U','I','O','P','@','['],
+  ['A','S','D','F','G','H','J','K','L',';',':',']'],
+  ['Z','X','C','V','B','N','M',',','.','/','_']
+];
+const ALPHA_ROWS_S = [
+  ['!','"','#','$','%','&','\'','(',')','~','=','~','|'],
+  ['q','w','e','r','t','y','u','i','o','p','`','{'],
+  ['a','s','d','f','g','h','j','k','l','+','*','}'],
+  ['z','x','c','v','b','n','m','<','>','?','_']
+];
+
+function renderAlphaPad() {
+  const box = document.getElementById('alphaPad');
+  if (padTab !== 'alpha') { box.style.display = 'none'; return; }
+  box.style.display = 'flex';
+  box.innerHTML = '';
+  const rows = alphaShift ? ALPHA_ROWS_S : ALPHA_ROWS_N;
+  rows.forEach((r, idx) => {
+    const div = document.createElement('div');
+    div.className = 'alpha-row';
+    if (idx === 3) {
+      const sh = document.createElement('button');
+      sh.className = 'w15' + (alphaShift ? ' active' : '');
+      sh.textContent = 'Shift';
+      sh.onclick = () => { alphaShift = !alphaShift; renderAlphaPad(); };
+      div.appendChild(sh);
+    }
+    r.forEach(ch => {
+      const b = document.createElement('button');
+      b.textContent = ch;
+      b.onclick = () => { handleKeyAction(ch.charCodeAt(0), false); b.blur(); };
+      div.appendChild(b);
+    });
+    if (idx === 0) {
+      const bs = document.createElement('button');
+      bs.className = 'w15';
+      bs.textContent = 'BS';
+      bs.onclick = () => { handleKeyAction(8, false); bs.blur(); };
+      div.appendChild(bs);
+    } else if (idx === 1 || idx === 2) {
+      const ret = document.createElement('button');
+      ret.className = 'w15';
+      ret.textContent = '↵';
+      ret.onclick = () => { handleKeyAction(10, false); ret.blur(); };
+      div.appendChild(ret);
+    }
+    box.appendChild(div);
+  });
+  const last = document.createElement('div');
+  last.className = 'alpha-row';
+  const sp = document.createElement('button');
+  sp.className = 'space';
+  sp.textContent = 'SPACE';
+  sp.onclick = () => { handleKeyAction(32, false); sp.blur(); };
+  last.appendChild(sp);
+  const qt = document.createElement('button');
+  qt.textContent = '"';
+  qt.onclick = () => { handleKeyAction(34, false); qt.blur(); };
+  last.appendChild(qt);
+  const qm = document.createElement('button');
+  qm.textContent = '?';
+  qm.onclick = () => { handleKeyAction(63, false); qm.blur(); };
+  last.appendChild(qm);
+  const ent = document.createElement('button');
+  ent.className = 'w2 primary';
+  ent.textContent = 'Enter';
+  ent.onclick = () => { handleKeyAction(10, false); ent.blur(); };
+  last.appendChild(ent);
+  box.appendChild(last);
+}
+
 function renderPad() {
   const pad = document.getElementById('charPad');
-  if (padTab === 'none') { pad.style.display = 'none'; return; }
+  renderAlphaPad();
+  if (padTab === 'none' || padTab === 'alpha') { pad.style.display = 'none'; return; }
   pad.style.display = 'grid';
   pad.innerHTML = '';
   const codes = [];
@@ -702,10 +786,11 @@ function renderPad() {
 
 let padTab = 'none';
 function setPadTab(tab) {
-  padTab = tab;
-  document.getElementById('tabNone').className = (tab === 'none') ? 'active' : '';
-  document.getElementById('tabKana').className = (tab === 'kana') ? 'active' : '';
-  document.getElementById('tabChar').className = (tab === 'char') ? 'active' : '';
+  padTab = (padTab === tab && tab !== 'none') ? 'none' : tab;
+  document.getElementById('tabNone').className = (padTab === 'none') ? 'active' : '';
+  document.getElementById('tabAlpha').className = (padTab === 'alpha') ? 'active' : '';
+  document.getElementById('tabKana').className = (padTab === 'kana') ? 'active' : '';
+  document.getElementById('tabChar').className = (padTab === 'char') ? 'active' : '';
   renderPad();
 }
 
